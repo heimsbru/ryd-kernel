@@ -1,4 +1,4 @@
-# Publish Image + runsc as GitHub Release assets for oci-lib (and diorama).
+# Publish Image + runsc as GitHub Release assets for oci-lib (and ryd).
 name: Release
 
 on:
@@ -47,7 +47,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: diorama-vm-feed
+          name: ryd-kernel-feed
           path: dist
 
       - name: Publish release assets
@@ -63,16 +63,16 @@ jobs:
           test -f SHA256SUMS
           notes="$(mktemp)"
           cat >"$notes" <<EOF
-          ## diorama-vm ${TAG}
+          ## ryd-kernel ${TAG}
 
-          Arm64 guest feed for [oci-lib](https://github.com/camelidae/oci-lib) (and the diorama macOS VM release ladder):
+          Arm64 guest feed for [oci-lib](https://github.com/heimsbru/oci-lib) (and the ryd macOS VM release ladder):
 
           - \`Image\` — uncompressed Linux arm64 kernel (VZLinuxBootLoader)
           - \`kernel.config\` — final merged Kconfig
           - \`runsc\` — gVisor OCI runtime (linux/arm64)
           - \`SHA256SUMS\` — checksums for the blobs above
 
-          oci-lib wires these into \`crates/oci-cri/guest/out\` via \`scripts/wire-diorama-vm-guest.sh\` or release \`ROK_GUEST_KERNEL_SRC\` / \`ROK_RUNSC\`.
+          oci-lib uses these guest artifacts via release \`ROK_GUEST_KERNEL_SRC\` / \`ROK_RUNSC\`.
           EOF
           # Strip leading indentation from the heredoc.
           sed -i 's/^          //' "$notes"

@@ -28,7 +28,7 @@ index 032371e..e0c1e03 100644
  	if socket != nil {
  		opts.ConsoleSocket = socket
  	}
-+	// NOTE(diorama-vm): when a root/sandbox container exits before `runsc wait`
++	// NOTE(ryd-kernel): when a root/sandbox container exits before `runsc wait`
 +	// connects over the control socket, `runsc wait` fails with "sandbox no
 +	// longer running and its exit status is unavailable" because it is not the
 +	// sandbox's parent (`!s.child`). The shim is a child subreaper and reaps

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DIORAMA_VM_ROOT="$(bash "$(dirname "$0")/diorama-vm-root.sh")"
-ARTIFACTS="${DIORAMA_VM_ROOT}/artifacts"
+RYD_KERNEL_ROOT="$(bash "$(dirname "$0")/ryd-kernel-root.sh")"
+ARTIFACTS="${RYD_KERNEL_ROOT}/artifacts"
 SRC="${ARTIFACTS}/.src"
 UROOT="${SRC}/u-root"
 RUNSC="${ARTIFACTS}/runsc"
@@ -24,15 +24,13 @@ mkdir -p "${TOOLS}"
 (cd "${UROOT}" && go build -o "${TOOLS}/u-root" .)
 UROOT_BIN="${TOOLS}/u-root"
 
-# The cmds/ wrappers (containerd-shim-runsc-v1, diorama-vm-vsockd) live outside
+# The cmds/ wrappers (containerd-shim-runsc-v1, ryd-kernel-vsockd) live outside
 # artifacts/.src, so they build through the pinned workspace. fetch-src.sh
 # owns ${SRC}/go.work; ensure our module is used from it.
 WORK="${SRC}/go.work"
 GO_MOD_FLAG=()
 if [[ -f "${WORK}" ]]; then
-  if ! grep -q "diorama-vm/cmds" "${WORK}"; then
-    (cd "${SRC}" && go work use "${DIORAMA_VM_ROOT}/cmds")
-  fi
+  (cd "${SRC}" && go work use "${RYD_KERNEL_ROOT}/cmds")
   export GOWORK="${WORK}"
   # containerd needs these to build without system libs / docs deps.
   export GOFLAGS="-tags=no_btrfs,no_devmapper,no_zfs,urfave_cli_no_docs"
@@ -49,7 +47,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   line="${line%"${line##*[![:space:]]}"}"
   [[ -z "$line" ]] && continue
   UROOT_CMDS+=("$line")
-done < "${DIORAMA_VM_ROOT}/guest/u-root-cmds.txt"
+done < "${RYD_KERNEL_ROOT}/guest/u-root-cmds.txt"
 
 # The runsc shim is built standalone rather than into bb. containerd's shim
 # entrypoint loads every plugin registered in its process (registry.Graph with
@@ -57,16 +55,16 @@ done < "${DIORAMA_VM_ROOT}/guest/u-root-cmds.txt"
 # into the shim; daemon-only plugins abort it on init. Built here under the
 # exact name containerd execs.
 SHIM="${TOOLS}/containerd-shim-runsc-v1"
-(cd "${DIORAMA_VM_ROOT}/cmds" && \
+(cd "${RYD_KERNEL_ROOT}/cmds" && \
   GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o "${SHIM}" ./containerd-shim-runsc-v1)
 
 cd "${UROOT}"
 FILES_ARGS=(
   -files "${RUNSC}:bin/runsc"
   -files "${SHIM}:bin/containerd-shim-runsc-v1"
-  -files "${DIORAMA_VM_ROOT}/guest/boot.sh:etc/boot.sh"
-  -files "${DIORAMA_VM_ROOT}/guest/containerd-config.toml:etc/containerd/config.toml"
-  -files "${DIORAMA_VM_ROOT}/guest/runsc-options.toml:etc/containerd/runsc/config.toml"
+  -files "${RYD_KERNEL_ROOT}/guest/boot.sh:etc/boot.sh"
+  -files "${RYD_KERNEL_ROOT}/guest/containerd-config.toml:etc/containerd/config.toml"
+  -files "${RYD_KERNEL_ROOT}/guest/runsc-options.toml:etc/containerd/runsc/config.toml"
 )
 # Guest TLS (ctr pull) needs a CA bundle; macOS hosts always carry one.
 if [[ -f /etc/ssl/cert.pem ]]; then

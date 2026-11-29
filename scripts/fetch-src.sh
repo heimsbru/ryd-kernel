@@ -9,12 +9,12 @@
 # No `go work replace` version overrides: the otelgrpc skew is fixed by the
 # containerd source patch instead (see patches/containerd/0001-otelgrpc.patch).
 set -euo pipefail
-DIORAMA_VM_ROOT="$(bash "$(dirname "$0")/diorama-vm-root.sh")"
-ARTIFACTS="${DIORAMA_VM_ROOT}/artifacts"
+RYD_KERNEL_ROOT="$(bash "$(dirname "$0")/ryd-kernel-root.sh")"
+ARTIFACTS="${RYD_KERNEL_ROOT}/artifacts"
 SRC="${ARTIFACTS}/.src"
 
 # shellcheck disable=SC1091
-source "${DIORAMA_VM_ROOT}/third_party/pins"
+source "${RYD_KERNEL_ROOT}/third_party/pins"
 
 mkdir -p "${SRC}"
 
@@ -47,7 +47,7 @@ clone_or_update "${GVISOR_REPO}" "${GVISOR_PIN}" "${SRC}/gvisor" "${GVISOR_BRANC
 clone_or_update "${CONTAINERD_REPO}" "${CONTAINERD_PIN}" "${SRC}/containerd" "${CONTAINERD_BRANCH:-}"
 
 # Apply patches (idempotent: skip if already applied).
-for p in "${DIORAMA_VM_ROOT}"/patches/containerd/*.patch; do
+for p in "${RYD_KERNEL_ROOT}"/patches/containerd/*.patch; do
   if git -C "${SRC}/containerd" apply --reverse --check "${p}" >/dev/null 2>&1; then
     echo "patch already applied: ${p}"
   else
@@ -55,7 +55,7 @@ for p in "${DIORAMA_VM_ROOT}"/patches/containerd/*.patch; do
     echo "applied: ${p}"
   fi
 done
-for p in "${DIORAMA_VM_ROOT}"/patches/gvisor/*.patch; do
+for p in "${RYD_KERNEL_ROOT}"/patches/gvisor/*.patch; do
   if git -C "${SRC}/gvisor" apply --reverse --check "${p}" >/dev/null 2>&1; then
     echo "patch already applied: ${p}"
   else
@@ -69,7 +69,7 @@ go 1.27.3
 
 use (
 	${SRC}/u-root
-	${DIORAMA_VM_ROOT}/cmds
+	${RYD_KERNEL_ROOT}/cmds
 	${SRC}/gvisor
 	${SRC}/containerd
 )

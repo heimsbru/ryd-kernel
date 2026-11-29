@@ -43,4 +43,4 @@ github.com/containerd/containerd/v2/cmd/ctr
 # plugins abort the shim on init, so the shim is built as its own binary
 # instead (see scripts/build-initramfs.sh).
 # vsock → containerd socket relay (phase 5).
-diorama-vm.cmds/diorama-vm-vsockd
+ryd-kernel.cmds/ryd-kernel-vsockd

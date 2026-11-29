@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-DIORAMA_VM_ROOT="$(bash "$(dirname "$0")/diorama-vm-root.sh")"
-ARTIFACTS="${DIORAMA_VM_ROOT}/artifacts"
+RYD_KERNEL_ROOT="$(bash "$(dirname "$0")/ryd-kernel-root.sh")"
+ARTIFACTS="${RYD_KERNEL_ROOT}/artifacts"
 OUT="${ARTIFACTS}/runsc"
 BUILD=0
 

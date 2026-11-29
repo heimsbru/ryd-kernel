@@ -1,14 +1,14 @@
 import Foundation
 import Virtualization
 
-func resolveDioramaVMRoot() -> URL {
-    if let env = ProcessInfo.processInfo.environment["DIORAMA_VM_ROOT"], !env.isEmpty {
+func resolveRydKernelRoot() -> URL {
+    if let env = ProcessInfo.processInfo.environment["RYD_KERNEL_ROOT"], !env.isEmpty {
         let url = URL(fileURLWithPath: env, isDirectory: true)
         let marker = url.appendingPathComponent("guest/boot.sh")
         if FileManager.default.fileExists(atPath: marker.path) {
             return url
         }
-        fputs("DIORAMA_VM_ROOT is set but guest/boot.sh is missing at \(marker.path)\n", stderr)
+        fputs("RYD_KERNEL_ROOT is set but guest/boot.sh is missing at \(marker.path)\n", stderr)
         exit(1)
     }
     var dir = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
@@ -25,7 +25,7 @@ func resolveDioramaVMRoot() -> URL {
         dir = parent
     }
     fputs(
-        "Could not find diorama-vm repo root. cd into the repo or set DIORAMA_VM_ROOT.\n",
+        "Could not find ryd-kernel repo root. cd into the repo or set RYD_KERNEL_ROOT.\n",
         stderr
     )
     exit(1)
@@ -76,8 +76,8 @@ final class VMDelegate: NSObject, VZVirtualMachineDelegate {
     }
 }
 
-let dioramaVMRoot = resolveDioramaVMRoot()
-let artifacts = dioramaVMRoot.appendingPathComponent("artifacts", isDirectory: true)
+let rydKernelRoot = resolveRydKernelRoot()
+let artifacts = rydKernelRoot.appendingPathComponent("artifacts", isDirectory: true)
 let kernelURL = artifacts.appendingPathComponent("Image")
 let initrdURL = resolveInitrd(in: artifacts)
 let bundleURL = artifacts.appendingPathComponent("bundle", isDirectory: true)
@@ -137,7 +137,7 @@ if FileManager.default.fileExists(atPath: diskURL.path) {
     }
 }
 
-// vsock control plane: guest diorama-vm-vsockd listens on CID_ANY:1024 and relays
+// vsock control plane: guest ryd-kernel-vsockd listens on CID_ANY:1024 and relays
 // to /run/containerd/containerd.sock. Bridge host unix socket
 // artifacts/run/containerd.sock to guest port 1024.
 config.socketDevices = [VZVirtioSocketDeviceConfiguration()]

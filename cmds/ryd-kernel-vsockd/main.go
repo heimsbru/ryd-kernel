@@ -1,4 +1,4 @@
-// Binary diorama-vm-vsockd relays guest vsock port 1024 to containerd's unix
+// Binary ryd-kernel-vsockd relays guest vsock port 1024 to containerd's unix
 // socket, giving the Mac host control without entering the VM.
 //
 // Guest:  vsock listen CID_ANY:1024 → dial /run/containerd/containerd.sock
@@ -55,7 +55,7 @@ func main() {
 	if err := unix.Listen(fd, 16); err != nil {
 		log.Fatalf("vsock listen: %v", err)
 	}
-	log.Printf("diorama-vm-vsockd: relaying vsock :%d -> %s", vsockPort, containerdSock)
+	log.Printf("ryd-kernel-vsockd: relaying vsock :%d -> %s", vsockPort, containerdSock)
 	for {
 		nfd, _, err := unix.Accept(fd)
 		if err != nil {

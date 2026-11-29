@@ -1,10 +1,10 @@
 .PHONY: all runsc src initramfs bundle kernel microvm run sizes clean-artifacts help
 
-DIORAMA_VM_ROOT := $(shell bash scripts/diorama-vm-root.sh)
-export DIORAMA_VM_ROOT
+RYD_KERNEL_ROOT := $(shell bash scripts/ryd-kernel-root.sh)
+export RYD_KERNEL_ROOT
 
-ARTIFACTS   := $(DIORAMA_VM_ROOT)/artifacts
-MICROVM_BIN := $(DIORAMA_VM_ROOT)/microvm/.build/release/microvm
+ARTIFACTS   := $(RYD_KERNEL_ROOT)/artifacts
+MICROVM_BIN := $(RYD_KERNEL_ROOT)/microvm/.build/release/microvm
 SRC_STAMP   := $(ARTIFACTS)/.src/.stamp
 
 # Where runsc comes from: "release" (prebuilt, already stripped) or "build"
@@ -24,7 +24,7 @@ MICROVM_INPUTS := $(wildcard microvm/Sources/microvm/*.swift) microvm/Package.sw
 all: $(INITRD) $(BUNDLE)
 
 help:
-	@echo "diorama-vm microvm targets (real file targets: only stale/missing pieces rebuild):"
+	@echo "ryd-kernel microvm targets (real file targets: only stale/missing pieces rebuild):"
 	@echo "  make src        - fetch pinned u-root + gVisor + containerd into artifacts/.src"
 	@echo "  make runsc      - linux/arm64 runsc (RUNSC_SOURCE=release|build)"
 	@echo "  make initramfs  - u-root cpio + zstd-compressed initramfs.cpio.zst"
@@ -83,7 +83,7 @@ $(MICROVM_BIN): $(MICROVM_INPUTS)
 	codesign --force --entitlements microvm/vm.entitlements -s - $@
 
 run: $(KERNEL) $(INITRD) $(BUNDLE) $(DISK) $(MICROVM_BIN)
-	DIORAMA_VM_ROOT=$(DIORAMA_VM_ROOT) $(MICROVM_BIN)
+	RYD_KERNEL_ROOT=$(RYD_KERNEL_ROOT) $(MICROVM_BIN)
 
 sizes:
 	@cd $(ARTIFACTS) && ls -lh Image initramfs.cpio initramfs.cpio.zst runsc disk.img 2>/dev/null || true

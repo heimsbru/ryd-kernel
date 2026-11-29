@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
 # Build the guest kernel in a container. The Linux tree + objects persist in the
-# named volume $DIORAMA_VM_KERNEL_VOLUME, so after the first build a config
+# named volume $RYD_KERNEL_KERNEL_VOLUME, so after the first build a config
 # change recompiles only what it touches.
 #   LINUX_REF=linux-6.12.y        pick a branch/tag (re-clones when it changes)
-#   DIORAMA_VM_KERNEL_CLEAN=1     wipe the volume and start over
+#   RYD_KERNEL_KERNEL_CLEAN=1     wipe the volume and start over
 #   CONTAINER_ENGINE=podman|docker  (default: podman if present, else docker)
 set -euo pipefail
-DIORAMA_VM_ROOT="$(bash "$(dirname "$0")/diorama-vm-root.sh")"
-ARTIFACTS="${DIORAMA_VM_ROOT}/artifacts"
-KERNEL_DIR="${DIORAMA_VM_ROOT}/kernel"
+RYD_KERNEL_ROOT="$(bash "$(dirname "$0")/ryd-kernel-root.sh")"
+ARTIFACTS="${RYD_KERNEL_ROOT}/artifacts"
+KERNEL_DIR="${RYD_KERNEL_ROOT}/kernel"
 OUT="${ARTIFACTS}/Image"
-IMAGE_TAG="${DIORAMA_VM_KERNEL_IMAGE:-diorama-vm-guest-kernel:latest}"
-VOLUME="${DIORAMA_VM_KERNEL_VOLUME:-diorama-vm-linux-src}"
+IMAGE_TAG="${RYD_KERNEL_KERNEL_IMAGE:-ryd-kernel-guest-kernel:latest}"
+VOLUME="${RYD_KERNEL_KERNEL_VOLUME:-ryd-kernel-linux-src}"
 
 if [[ -n "${CONTAINER_ENGINE:-}" ]]; then
   ENGINE="${CONTAINER_ENGINE}"
@@ -29,16 +29,16 @@ if ! command -v "${ENGINE}" &>/dev/null; then
 fi
 mkdir -p "${ARTIFACTS}"
 
-# Prefer a host directory (CI cache-friendly) when DIORAMA_VM_KERNEL_SRC is set;
+# Prefer a host directory (CI cache-friendly) when RYD_KERNEL_KERNEL_SRC is set;
 # otherwise use a named container volume for incremental local builds.
-if [[ -n "${DIORAMA_VM_KERNEL_SRC:-}" ]]; then
-  mkdir -p "${DIORAMA_VM_KERNEL_SRC}"
-  if [[ "${DIORAMA_VM_KERNEL_CLEAN:-0}" == "1" ]]; then
-    rm -rf "${DIORAMA_VM_KERNEL_SRC:?}/"*
+if [[ -n "${RYD_KERNEL_KERNEL_SRC:-}" ]]; then
+  mkdir -p "${RYD_KERNEL_KERNEL_SRC}"
+  if [[ "${RYD_KERNEL_KERNEL_CLEAN:-0}" == "1" ]]; then
+    rm -rf "${RYD_KERNEL_KERNEL_SRC:?}/"*
   fi
-  SRC_MOUNT="${DIORAMA_VM_KERNEL_SRC}:/src"
+  SRC_MOUNT="${RYD_KERNEL_KERNEL_SRC}:/src"
 else
-  if [[ "${DIORAMA_VM_KERNEL_CLEAN:-0}" == "1" ]]; then
+  if [[ "${RYD_KERNEL_KERNEL_CLEAN:-0}" == "1" ]]; then
     "${ENGINE}" volume rm -f "${VOLUME}" >/dev/null 2>&1 || true
   fi
   "${ENGINE}" volume create "${VOLUME}" >/dev/null 2>&1 || true
@@ -48,7 +48,7 @@ fi
 "${ENGINE}" build -t "${IMAGE_TAG}" -f "${KERNEL_DIR}/Dockerfile" "${KERNEL_DIR}"
 
 # Podman Machine on macOS only bind-mounts paths under the user home directory.
-PODMAN_OUT="${DIORAMA_VM_PODMAN_OUT:-${HOME}/.cache/diorama-vm-kernel-out}"
+PODMAN_OUT="${RYD_KERNEL_PODMAN_OUT:-${HOME}/.cache/ryd-kernel-kernel-out}"
 mkdir -p "${PODMAN_OUT}"
 
 OUT_MOUNT="${PODMAN_OUT}:/out"

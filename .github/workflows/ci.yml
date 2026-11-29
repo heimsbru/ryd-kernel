@@ -12,7 +12,7 @@ on:
     outputs:
       artifact_name:
         description: Name of the uploaded feed artifact
-        value: diorama-vm-feed
+        value: ryd-kernel-feed
 
 permissions:
   contents: read
@@ -24,8 +24,8 @@ concurrency:
 env:
   LINUX_REF: linux-6.12.y
   CONTAINER_ENGINE: docker
-  DIORAMA_VM_PODMAN_OUT: ${{ github.workspace }}/.cache/kernel-out
-  DIORAMA_VM_KERNEL_SRC: ${{ github.workspace }}/.cache/linux-src
+  RYD_KERNEL_PODMAN_OUT: ${{ github.workspace }}/.cache/kernel-out
+  RYD_KERNEL_KERNEL_SRC: ${{ github.workspace }}/.cache/linux-src
 
 jobs:
   feed:
@@ -38,8 +38,8 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ env.DIORAMA_VM_KERNEL_SRC }}
-            ${{ env.DIORAMA_VM_PODMAN_OUT }}
+            ${{ env.RYD_KERNEL_KERNEL_SRC }}
+            ${{ env.RYD_KERNEL_PODMAN_OUT }}
           key: kernel-${{ env.LINUX_REF }}-${{ hashFiles('kernel/**', 'scripts/build-kernel.sh') }}
           restore-keys: |
             kernel-${{ env.LINUX_REF }}-
@@ -64,7 +64,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: diorama-vm-feed
+          name: ryd-kernel-feed
           path: |
             artifacts/Image
             artifacts/kernel.config
