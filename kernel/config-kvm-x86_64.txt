@@ -1,0 +1,31 @@
+# x86_64 KVM guest booted by libkrun (oci-lib's Linux `vm` backend).
+# libkrun loads an ELF vmlinux, describes the machine with an MP table (no
+# ACPI, no PCI), and passes every virtio device on the command line as
+# virtio_mmio.device=<size>@<base>:<irq>. Merged on top of
+# `make ARCH=x86_64 tinyconfig` with config-go-arm64.txt (the arch-neutral
+# Go/initramfs baseline despite its name), config-fragment, and
+# config-containerd.txt.
+CONFIG_SMP=y
+CONFIG_X86_LOCAL_APIC=y
+CONFIG_X86_IO_APIC=y
+CONFIG_X86_MPPARSE=y
+CONFIG_X86_X2APIC=y
+CONFIG_HYPERVISOR_GUEST=y
+CONFIG_PARAVIRT=y
+CONFIG_KVM_GUEST=y
+CONFIG_PVH=y
+CONFIG_VIRTIO_MENU=y
+CONFIG_VIRTIO=y
+CONFIG_VIRTIO_MMIO=y
+CONFIG_VIRTIO_MMIO_CMDLINE_DEVICES=y
+CONFIG_VIRTIO_CONSOLE=y
+CONFIG_VIRTIO_NET=y
+CONFIG_VIRTIO_BALLOON=y
+CONFIG_HW_RANDOM=y
+CONFIG_HW_RANDOM_VIRTIO=y
+CONFIG_FUSE_FS=y
+CONFIG_VIRTIO_FS=y
+# The guest powers off with reboot(2); libkrun exits when the guest resets
+# through the i8042 controller (reboot=k on the command line).
+CONFIG_SERIO=y
+CONFIG_SERIO_I8042=y
