@@ -1,4 +1,5 @@
-# Build the arm64 guest kernel and fetch runsc so oci-lib can consume them.
+# Build the guest kernels and fetch runsc so oci-lib can consume them:
+# arm64 Image (Virtualization.framework) and x86_64 ELF vmlinux (libkrun/KVM).
 name: CI
 
 on:
@@ -11,7 +12,7 @@ on:
   workflow_call:
     outputs:
       artifact_name:
-        description: Name of the uploaded feed artifact
+        description: Prefix of the uploaded feed artifacts (one per architecture)
         value: ryd-kernel-feed
 
 permissions:
@@ -29,8 +30,24 @@ env:
 
 jobs:
   feed:
-    name: Image + runsc (arm64)
-    runs-on: ubuntu-24.04-arm
+    name: ${{ matrix.kernel }} + runsc (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            kernel: Image
+            config: kernel.config
+            runsc: runsc
+          - arch: x86_64
+            runner: ubuntu-24.04
+            kernel: vmlinux-x86_64
+            config: kernel-x86_64.config
+            runsc: runsc-x86_64
+    env:
+      RYD_KERNEL_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
 
@@ -40,35 +57,41 @@ jobs:
           path: |
             ${{ env.RYD_KERNEL_KERNEL_SRC }}
             ${{ env.RYD_KERNEL_PODMAN_OUT }}
-          key: kernel-${{ env.LINUX_REF }}-${{ hashFiles('kernel/**', 'scripts/build-kernel.sh') }}
+          key: kernel-${{ matrix.arch }}-${{ env.LINUX_REF }}-${{ hashFiles('kernel/**', 'scripts/build-kernel.sh') }}
           restore-keys: |
-            kernel-${{ env.LINUX_REF }}-
+            kernel-${{ matrix.arch }}-${{ env.LINUX_REF }}-
 
       - name: Fetch runsc
-        run: make runsc
+        run: bash scripts/fetch-runsc.sh
 
-      - name: Build kernel Image
-        run: make kernel
+      - name: Build kernel
+        run: bash scripts/build-kernel.sh
 
       - name: Require CONFIG_BLK_DEV_LOOP
         run: |
           set -euo pipefail
-          grep -E '^CONFIG_BLK_DEV_LOOP=y$' artifacts/kernel.config
+          grep -E '^CONFIG_BLK_DEV_LOOP=y$' artifacts/${{ matrix.config }}
+
+      - name: Require an x86_64 ELF vmlinux
+        if: matrix.arch == 'x86_64'
+        run: |
+          set -euo pipefail
+          file artifacts/vmlinux-x86_64 | tee /dev/stderr | grep -q 'ELF 64-bit LSB executable, x86-64'
 
       - name: Checksums
         run: |
           set -euo pipefail
           cd artifacts
-          sha256sum Image kernel.config runsc > SHA256SUMS
-          ls -lh Image kernel.config runsc SHA256SUMS
+          sha256sum ${{ matrix.kernel }} ${{ matrix.config }} ${{ matrix.runsc }} > SHA256SUMS-${{ matrix.arch }}
+          ls -lh ${{ matrix.kernel }} ${{ matrix.config }} ${{ matrix.runsc }} SHA256SUMS-${{ matrix.arch }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ryd-kernel-feed
+          name: ryd-kernel-feed-${{ matrix.arch }}
           path: |
-            artifacts/Image
-            artifacts/kernel.config
-            artifacts/runsc
-            artifacts/runsc.sha256
-            artifacts/SHA256SUMS
+            artifacts/${{ matrix.kernel }}
+            artifacts/${{ matrix.config }}
+            artifacts/${{ matrix.runsc }}
+            artifacts/${{ matrix.runsc }}.sha256
+            artifacts/SHA256SUMS-${{ matrix.arch }}
           if-no-files-found: error

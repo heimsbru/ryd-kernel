@@ -1,4 +1,4 @@
-.PHONY: all runsc src initramfs bundle kernel microvm run sizes clean-artifacts help
+.PHONY: all runsc runsc-x86_64 src initramfs bundle kernel kernel-x86_64 microvm run sizes clean-artifacts help
 
 RYD_KERNEL_ROOT := $(shell bash scripts/ryd-kernel-root.sh)
 export RYD_KERNEL_ROOT
@@ -15,6 +15,8 @@ RUNSC  := $(ARTIFACTS)/runsc
 CPIO   := $(ARTIFACTS)/initramfs.cpio
 INITRD := $(ARTIFACTS)/initramfs.cpio.zst
 KERNEL := $(ARTIFACTS)/Image
+KERNEL_X86_64 := $(ARTIFACTS)/vmlinux-x86_64
+RUNSC_X86_64  := $(ARTIFACTS)/runsc-x86_64
 BUNDLE := $(ARTIFACTS)/bundle/.stamp
 DISK   := $(ARTIFACTS)/disk.img
 
@@ -31,6 +33,8 @@ help:
 	@echo "  make bundle     - OCI rootfs for artifacts/bundle"
 	@echo "  make disk       - 8G sparse ext4 for /var/lib/containerd (once)"
 	@echo "  make kernel     - guest Image via podman (first run slow, then incremental)"
+	@echo "  make kernel-x86_64 - x86_64 ELF vmlinux for libkrun/KVM (oci-lib Linux vm)"
+	@echo "  make runsc-x86_64  - linux/amd64 runsc (RUNSC_SOURCE=release|build)"
 	@echo "  make microvm    - swift build -c release + codesign"
 	@echo "  make run        - build whatever is missing, then launch the VM"
 	@echo "  make sizes      - show artifact sizes"
@@ -42,6 +46,8 @@ src:       $(SRC_STAMP)
 initramfs: $(INITRD)
 bundle:    $(BUNDLE)
 kernel:    $(KERNEL)
+kernel-x86_64: $(KERNEL_X86_64)
+runsc-x86_64:  $(RUNSC_X86_64)
 disk:      $(DISK)
 microvm:   $(MICROVM_BIN)
 
@@ -77,6 +83,12 @@ $(DISK):
 $(KERNEL): $(KERNEL_INPUTS)
 	bash scripts/build-kernel.sh
 
+$(KERNEL_X86_64): $(KERNEL_INPUTS)
+	RYD_KERNEL_ARCH=x86_64 bash scripts/build-kernel.sh
+
+$(RUNSC_X86_64): scripts/fetch-runsc.sh
+	RYD_KERNEL_ARCH=x86_64 bash scripts/fetch-runsc.sh $(if $(filter build,$(RUNSC_SOURCE)),--build,)
+
 # Build and sign in one recipe so a rebuilt binary is never left unsigned.
 $(MICROVM_BIN): $(MICROVM_INPUTS)
 	cd microvm && swift build -c release
@@ -92,4 +104,5 @@ sizes:
 
 clean-artifacts:
 	rm -f $(KERNEL) $(ARTIFACTS)/kernel.config $(CPIO) $(INITRD) $(RUNSC) $(RUNSC).sha256
+	rm -f $(KERNEL_X86_64) $(ARTIFACTS)/kernel-x86_64.config $(RUNSC_X86_64) $(RUNSC_X86_64).sha256
 	rm -rf $(ARTIFACTS)/bundle $(ARTIFACTS)/.tools

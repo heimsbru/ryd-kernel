@@ -58,6 +58,8 @@ Scripts resolve the repo via [`scripts/ryd-kernel-root.sh`](scripts/ryd-kernel-r
 | `initramfs` | `artifacts/initramfs.cpio` + `artifacts/initramfs.cpio.zst` |
 | `bundle` | `artifacts/bundle/rootfs` + `artifacts/bundle/.stamp` (Alpine arm64) |
 | `kernel` | `artifacts/Image` + `artifacts/kernel.config` |
+| `kernel-x86_64` | `artifacts/vmlinux-x86_64` + `artifacts/kernel-x86_64.config` (ELF kernel for libkrun/KVM) |
+| `runsc-x86_64` | `artifacts/runsc-x86_64` (linux/amd64; same `RUNSC_SOURCE` / `GVISOR_RELEASE` knobs) |
 | `microvm` | `microvm/.build/release/microvm` + codesign with `microvm/vm.entitlements` |
 | `run` | Rebuild stale deps, then launch VM |
 | `sizes` | `ls -lh` of the boot artifacts plus the `Image` + `.zst` total |
@@ -87,8 +89,15 @@ For debugging, add to `boot.sh`: `--debug --debug-log=/tmp/runsc/ --strace`.
 
 **`VZLinuxBootLoader` requires an uncompressed `Image`, not `Image.gz`.**
 
+### x86_64 (libkrun / KVM)
+
+`RYD_KERNEL_ARCH=x86_64` (or `make kernel-x86_64`) builds the x86_64 guest that oci-lib's Linux `vm` backend boots under KVM with libkrun. It starts from `make ARCH=x86_64 tinyconfig` and merges [`kernel/config-go-arm64.txt`](kernel/config-go-arm64.txt) (the arch-neutral Go/initramfs baseline, despite the name), [`kernel/config-kvm-x86_64.txt`](kernel/config-kvm-x86_64.txt), [`kernel/config-fragment`](kernel/config-fragment), and [`kernel/config-containerd.txt`](kernel/config-containerd.txt), then builds the ELF `vmlinux`, copied to `artifacts/vmlinux-x86_64` with its config in `artifacts/kernel-x86_64.config`. libkrun loads an ELF kernel, describes the machine with an MP table, and announces each virtio device on the command line, so the fragment enables PVH, `KVM_GUEST`, `X86_MPPARSE`, and `VIRTIO_MMIO_CMDLINE_DEVICES`; the build fails if those, ext4, virtio-blk/fs/net/vsock, namespaces, cgroups, seccomp, or the guest CNI options are missing. The arm64 artifact names are unchanged.
+
+The x86_64 tree lives in its own volume (`ryd-kernel-linux-src-x86_64`), so switching architecture does not rebuild from scratch. The toolchain image carries the cross compiler for the other architecture, and the build sets `CROSS_COMPILE` when the container architecture differs from the target.
+
 Knobs:
 
+- `RYD_KERNEL_ARCH` — `arm64` (default) or `x86_64`.
 - `LINUX_REF` (default `master`), `LINUX_REPO`, `JOBS` — passed into the container; changing ref re-clones.
 - `RYD_KERNEL_KERNEL_CLEAN=1` — wipe the volume and start over.
 - `RYD_KERNEL_KERNEL_IMAGE` — override the toolchain image tag.

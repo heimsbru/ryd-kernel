@@ -2,12 +2,18 @@
 set -euo pipefail
 RYD_KERNEL_ROOT="$(bash "$(dirname "$0")/ryd-kernel-root.sh")"
 ARTIFACTS="${RYD_KERNEL_ROOT}/artifacts"
-OUT="${ARTIFACTS}/runsc"
+# RYD_KERNEL_ARCH=arm64 (default) -> artifacts/runsc
+# RYD_KERNEL_ARCH=x86_64          -> artifacts/runsc-x86_64
+case "${RYD_KERNEL_ARCH:-arm64}" in
+  arm64) OUT="${ARTIFACTS}/runsc"; GOARCH=arm64; RELEASE_ARCH=aarch64 ;;
+  x86_64) OUT="${ARTIFACTS}/runsc-x86_64"; GOARCH=amd64; RELEASE_ARCH=x86_64 ;;
+  *) echo "RYD_KERNEL_ARCH must be arm64 or x86_64" >&2; exit 1 ;;
+esac
 BUILD=0
 
 usage() {
   echo "usage: $0 [--build]" >&2
-  echo "  default: download gVisor release runsc (linux/arm64), verify sha512" >&2
+  echo "  default: download gVisor release runsc (linux/${GOARCH}), verify sha512" >&2
   echo "  --build: compile from gVisor go branch, stripped (GVISOR_REF=go)" >&2
 }
 while [[ $# -gt 0 ]]; do
@@ -27,7 +33,7 @@ if [[ "${BUILD}" -eq 1 ]]; then
   (
     cd "${tmp}/gvisor"
     # go.mod pins the Go version gVisor needs; GOTOOLCHAIN=auto fetches it.
-    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOTOOLCHAIN=auto go build \
+    CGO_ENABLED=0 GOOS=linux GOARCH="${GOARCH}" GOTOOLCHAIN=auto go build \
       -trimpath -buildvcs=false -ldflags="-s -w" \
       -o "${tmp}/runsc" ./runsc
   )
@@ -44,7 +50,7 @@ else
 
   try_download() {
     local ver="$1"
-    local url="https://storage.googleapis.com/gvisor/releases/release/${ver}/aarch64"
+    local url="https://storage.googleapis.com/gvisor/releases/release/${ver}/${RELEASE_ARCH}"
     curl -fsSL -o "${tmp}/runsc" "${url}/runsc" || return 1
     if curl -fsSL -o "${tmp}/runsc.sha512" "${url}/runsc.sha512"; then
       (cd "${tmp}" && shasum -a 512 -c runsc.sha512) >&2 || {
@@ -58,7 +64,7 @@ else
   if [[ -n "${tag}" ]] && try_download "${tag}"; then
     :
   elif [[ -z "${GVISOR_RELEASE:-}" ]] && [[ "${tag}" != "${default_release}" ]] && try_download "${default_release}"; then
-    echo "note: latest GitHub release has no aarch64 blob; using pinned ${default_release}" >&2
+    echo "note: latest GitHub release has no ${RELEASE_ARCH} blob; using pinned ${default_release}" >&2
   else
     echo "download failed; set GVISOR_RELEASE=YYYYMMDD.N or use --build" >&2
     exit 1

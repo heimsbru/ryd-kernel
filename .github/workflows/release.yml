@@ -1,4 +1,5 @@
-# Publish Image + runsc as GitHub Release assets for oci-lib (and ryd).
+# Publish the arm64 and x86_64 guest kernels + runsc as GitHub Release assets
+# for oci-lib (and ryd).
 name: Release
 
 on:
@@ -47,7 +48,8 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ryd-kernel-feed
+          pattern: ryd-kernel-feed-*
+          merge-multiple: true
           path: dist
 
       - name: Publish release assets
@@ -57,29 +59,38 @@ jobs:
         run: |
           set -euo pipefail
           cd dist
-          test -f Image
-          test -f runsc
-          test -f kernel.config
-          test -f SHA256SUMS
+          blobs=(Image kernel.config runsc vmlinux-x86_64 kernel-x86_64.config runsc-x86_64)
+          for blob in "${blobs[@]}"; do
+            test -f "$blob"
+          done
+          # Each architecture's job checksummed its own blobs; confirm them,
+          # then publish one combined SHA256SUMS.
+          sha256sum -c SHA256SUMS-arm64 SHA256SUMS-x86_64
+          sha256sum "${blobs[@]}" > SHA256SUMS
           notes="$(mktemp)"
           cat >"$notes" <<EOF
           ## ryd-kernel ${TAG}
 
-          Arm64 guest feed for [oci-lib](https://github.com/heimsbru/oci-lib) (and the ryd macOS VM release ladder):
+          Guest feed for [oci-lib](https://github.com/heimsbru/oci-lib) (and the ryd macOS VM release ladder):
 
-          - \`Image\` — uncompressed Linux arm64 kernel (VZLinuxBootLoader)
-          - \`kernel.config\` — final merged Kconfig
+          - \`Image\` — uncompressed Linux arm64 kernel (VZLinuxBootLoader, libkrun)
+          - \`kernel.config\` — final merged arm64 Kconfig
           - \`runsc\` — gVisor OCI runtime (linux/arm64)
+          - \`vmlinux-x86_64\` — x86_64 ELF kernel for libkrun/KVM (virtio-mmio, PVH)
+          - \`kernel-x86_64.config\` — final merged x86_64 Kconfig
+          - \`runsc-x86_64\` — gVisor OCI runtime (linux/amd64)
           - \`SHA256SUMS\` — checksums for the blobs above
 
           oci-lib uses these guest artifacts via release \`ROK_GUEST_KERNEL_SRC\` / \`ROK_RUNSC\`.
           EOF
           # Strip leading indentation from the heredoc.
           sed -i 's/^          //' "$notes"
-          assets=(Image kernel.config runsc SHA256SUMS)
-          if [[ -f runsc.sha256 ]]; then
-            assets+=(runsc.sha256)
-          fi
+          assets=("${blobs[@]}" SHA256SUMS)
+          for sum in runsc.sha256 runsc-x86_64.sha256; do
+            if [[ -f "$sum" ]]; then
+              assets+=("$sum")
+            fi
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${assets[@]}" --clobber
             gh release edit "$TAG" --notes-file "$notes"
